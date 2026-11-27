@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String?
+  avatar        String?
+  passwordHash  String
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  sessions      Session[]
+  knowledgeBases KnowledgeBase[]
+  llmConfigs    LLMConfig[]
+  agents        Agent[]
+  chatSessions  ChatSession[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model KnowledgeBase {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  category    String?
+  icon        String?
+  ownerId     String
+  owner       User       @relation(fields: [ownerId], references: [id])
+  articles    Article[]
+  embeddings  Embedding[]
+  agents      Agent[]    @relation("AgentKnowledgeBases")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Article {
+  id            String        @id @default(cuid())
+  title         String
+  content       String        @db.Text
+  summary       String?       @db.Text
+  tags          String[]
+  type          ArticleType   @default(TEXT)
+  knowledgeBaseId String
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  attachments   Attachment[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+enum ArticleType {
+  TEXT
+  MARKDOWN
+  IMAGE
+  WEB_CLIP
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  name      String
+  url       String 
+  mimeType  String
+  size      Int
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Embedding {
+  id              String        @id @default(cuid())
+  knowledgeBaseId String
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  sourceType      String
+  sourceId        String
+  content         String        @db.Text
+  embedding       Unsupported("vector(1536)")?
+  metadata        Json?
+  createdAt       DateTime      @default(now())
+
+  @@index([knowledgeBaseId])
+}
+
+model LLMConfig {
+  id        String   @id @default(cuid())
+  name      String
+  provider  String
+  category  String
+  baseUrl   String
+  apiKey    String
+  model     String
+  isDefault Boolean  @default(false)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agents    Agent[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Agent {
+  id              String          @id @default(cuid())
+  name            String
+  description     String?
+  systemPrompt    String?         @db.Text
+  llmConfigId     String?
+  llmConfig       LLMConfig?      @relation(fields: [llmConfigId], references: [id])
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBases  KnowledgeBase[] @relation("AgentKnowledgeBases")
+  isPublic        Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model ChatSession {
+  id                String        @id @default(cuid())
+  title             String?
+  agentId           String?
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBaseIds  String[]
+  messages          ChatMessage[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  role      String
+  content   String      @db.Text
+  sources   Json?
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+}

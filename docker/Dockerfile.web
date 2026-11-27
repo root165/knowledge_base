@@ -1,0 +1,26 @@
+# Next.js Web 应用 - 开发环境
+FROM node:18-alpine
+
+WORKDIR /app
+
+# 安装 pnpm
+RUN corepack enable && corepack prepare pnpm@8 --activate
+
+# 安装系统依赖 (Prisma 需要)
+RUN apk add --no-cache openssl findutils
+
+COPY package.json pnpm-lock.yaml ./
+COPY apps/web/package.json apps/web/
+COPY apps/web/prisma apps/web/prisma
+COPY packages packages/
+
+# 安装依赖
+RUN pnpm install --ignore-scripts
+
+WORKDIR /app/apps/web
+
+# 生成 Prisma 客户端
+RUN npx prisma generate
+
+# 启动开发服务器
+CMD ["pnpm", "dev"]
